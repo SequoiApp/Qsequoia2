@@ -9,7 +9,7 @@ DEFAULT_SQL_DLL_CONFIG_DIR = PLUGIN_DIR / "config" / "sql_data_definition_langua
 
 class Qsequoia2DbManager():
 
-    def __init__(self, gpkg_key: str, build: bool = False, sql_ddl_script: str | None = None, sch_scripts: list[str] | None = None):
+    def __init__(self, gpkg_key: str, build: bool = False, sql_ddl_script: str | Path | None = None, sch_scripts: list[str | Path] | None = None):
 
         self.db_path = seq_layer_path(gpkg_key)
         self.db: sqlite3.Connection | None = None
@@ -38,7 +38,7 @@ class Qsequoia2DbManager():
             raise ValueError("Aucun script DDL fourni pour construire la base")
         return self.ddl_execute(self.sql_ddl_script, self.sch_scripts)
 
-    def ddl_execute(self, sql_ddl_script: str, sch_scripts: list[str] | None = None) -> bool:
+    def ddl_execute(self, sql_ddl_script: str | Path, sch_scripts: list[str | Path] | None = None) -> bool:
         scripts = [sql_ddl_script, *(sch_scripts or [])]
         try:
             for name in scripts:
@@ -51,7 +51,10 @@ class Qsequoia2DbManager():
             print(f"Échec du script DDL '{name}' : {e}")  # ou QgsMessageLog
             return False
 
-    def _resolve_sql_script_path(self, script_name: str) -> Path:
+    def _resolve_sql_script_path(self, script_name: str | Path) -> Path:
+        script_path = Path(script_name)
+        if script_path.suffix == ".sql":
+            return script_path
         return Path(DEFAULT_SQL_DLL_CONFIG_DIR) / f"{script_name}.sql"
 
     def initialize(self, build: bool = False):

@@ -2,217 +2,255 @@ from pathlib import Path
 import sqlite3
 
 from qgis.core import (
-    QgsApplication, QgsExpression, QgsFeatureRequest, QgsProject,
-    QgsVariantUtils, QgsVectorLayerUtils,
+    QgsApplication, QgsEditorWidgetSetup, QgsExpression, QgsFeatureRequest, QgsProject,
+    QgsVariantUtils, QgsVectorLayer, QgsVectorLayerUtils,
 )
 from qgis.gui import QgsAttributeDialog, QgsAttributeEditorContext
 from qgis.PyQt import uic
 from qgis.PyQt.QtCore import QTimer
 from qgis.PyQt.QtWidgets import QMessageBox, QWidget
 
-from qsequoia2.modules.database.database_manager import Qsequoia2DbManager
-from qsequoia2.modules.database.database_entities import Qsequoia2DbEntities
+from qsequoia2.modules.utils.database.database_manager import Qsequoia2DbManager
+from qsequoia2.modules.utils.database.database_entities import Qsequoia2DbEntities
 from qsequoia2.modules.utils.Qmessage import messageBar
-from qsequoia2.modules.utils.seq_config import resolve_seq_layer, seq_field, seq_read
+from qsequoia2.modules.utils.seq_config import (
+    _find_existing_seq_layer, resolve_seq_layer, seq_field,
+)
 from qsequoia2.modules.utils.variable import get_project_variable
 
-FORM_CLASS, _ = uic.loadUiType(str(Path(__file__).parent / "engagement_fiscaux.ui"))
+module_dir = Path(__file__).parent
+form_class, _ = uic.loadUiType(str(module_dir / "engagement_fiscaux.ui"))
 
-IDU_FIELD = seq_field("idu")["name"]
-GPKG_KEY = "v.seq.parca.poly"
-ENGAGEMENTS = "ENGAGEMENTS_FISCAUX"
-LINKS = "PARCA_POSSEDE_ENGAGEMENTS"
-
-
-def populate_combo(combo, items, selected=None):
-    combo.clear()
-    for fid, name, kind in items:
-        combo.addItem(f"{name} ({kind})", fid)
-    combo.setCurrentIndex(max(0, combo.findData(selected)))
-    combo.setEnabled(bool(items))
+PARCA_IDU_FIELD = seq_field("idu")["name"]
+PARCA_KEY = "v.seq.parca.poly"
+ENGAGEMENT_TABLE = "engagement_fiscal"
+ENGAGEMENT_PARCA_TABLE = "engagement_fiscal_parca"
 
 
-class EngagementFiscauxDialog(QWidget, FORM_CLASS):
+class EngagementDialog(QWidget, form_class):
     def __init__(self, iface, parent=None):
         super().__init__(parent)
         self.setupUi(self)
         self.iface = iface
         self.project = QgsProject.instance()
-        self.parca_layer = self.engagement_layer = self.dbm = self.dbe = self.seq_dir = None
-        self.engaged_ids = set()
+        self.parca_layer = None
+        self.engagement_layer = None
+        self.dbm = None
+        self.dbe = None
 
         icon = QgsApplication.getThemeIcon
-        self.btn_refresh.setIcon(icon("/mActionRefresh.svg"))
-        self.btn_add.setIcon(icon("/mActionAdd.svg"))
-        self.btn_edit.setIcon(icon("/mActionToggleEditing.svg"))
-        self.btn_delete.setIcon(icon("/mActionRemove.svg"))
+        self.lbl_parca_warning.setPixmap(icon("/mIconWarning.svg").pixmap(16, 16))
+        self.btn_select_parca.setIcon(icon("/mActionSelectAll.svg"))
+        self.btn_add_engagement.setIcon(icon("/mActionAdd.svg"))
+        self.btn_edit_engagement.setIcon(icon("/mActionToggleEditing.svg"))
+        self.btn_delete_engagement.setIcon(icon("/mActionRemove.svg"))
 
-        self.btn_refresh.clicked.connect(self.on_parca_layer_loaded)
-        self.btn_add.clicked.connect(self.add_engagement)
-        self.btn_edit.clicked.connect(self.edit_engagement)
-        self.btn_delete.clicked.connect(self.delete_engagement)
-        self.btn_link_parcels.clicked.connect(self.link_parcels)
-        self.btn_unlink_parcels.clicked.connect(self.unlink_parcels)
-        self.cb_engagements.activated.connect(self.show_engagement)
+        self.cb_engagement.activated.connect(self.refresh_parca_summary)
+        self.btn_add_engagement.clicked.connect(self.add_engagement)
+        self.btn_edit_engagement.clicked.connect(self.edit_engagement)
+        self.btn_delete_engagement.clicked.connect(self.delete_engagement)
+        self.btn_select_parca.clicked.connect(self.select_parca)
+        self.btn_link_parca.clicked.connect(self.link_parca)
+        self.btn_unlink_parca.clicked.connect(self.unlink_parca)
+
         self.project.layersAdded.connect(self._on_layers_changed)
         self.project.layersRemoved.connect(self._on_layers_changed)
 
-        self.on_parca_layer_loaded()
+        self.load_layers()
 
-    def _on_layers_changed(self, *args):
-        QTimer.singleShot(0, self.on_parca_layer_loaded)
+    def _on_layers_changed(self):
+        QTimer.singleShot(0, self.load_layers)
 
-    def on_parca_layer_loaded(self, *args):
-        try:
-            self.parca_layer.selectionChanged.disconnect(self.on_selection_changed)
-        except (AttributeError, TypeError, RuntimeError):
-            pass
-        if self.dbm is not None:
-            self.dbm.close()
+    def load_layers(self):
+        seq_id = get_project_variable("QS2_seq_id")
+        self.parca_layer = resolve_seq_layer("parca", self.project, seq_id=seq_id, spatial_only=True)
 
-        self.parca_layer = resolve_seq_layer("parca", self.project, seq_id=get_project_variable("QS2_seq_id"), spatial_only=True)
-        self.seq_dir = get_project_variable("QS2_seq_dir")
-        loaded = self.parca_layer is not None and self.seq_dir is not None
-
-        self.lbl_parca_status.setText("Couche PARCA chargée" if loaded else "Couche PARCA non chargée")
-        self.lbl_parca_status.setStyleSheet(f"color: {'green' if loaded else 'red'};")
-        self.btn_add.setEnabled(loaded)
-
-        if not loaded:
-            self.parca_layer = self.engagement_layer = self.dbm = self.dbe = None
+        has_parca_layer = self.parca_layer is not None
+        if has_parca_layer:
+            if self.dbm is None:
+                self.dbm = Qsequoia2DbManager(PARCA_KEY)
+            if self.dbe is None:
+                self.dbe = Qsequoia2DbEntities(self.dbm)
+            self.load_or_create_engagement()
         else:
-            self.parca_layer.selectionChanged.connect(self.on_selection_changed)
-            self.dbm = Qsequoia2DbManager(GPKG_KEY)
-            self.dbe = Qsequoia2DbEntities(self.dbm)
-            self.engagement_layer = self._engagement_layer(create=False)
-        self.refresh()
+            if self.dbm is not None:
+                self.dbm.close()
+            self.dbm = None
+            self.dbe = None
+            self.engagement_layer = None
 
-    def _engagement_layer(self, create=False):
-        """Couche ENGAGEMENTS_FISCAUX (ajoutée au projet si besoin). Crée les tables si create=True."""
-        if not self.dbe.get_columns(ENGAGEMENTS):
-            if not create:
-                return None
-            if not self.dbm.ddl_execute("tax_commitments"):
-                messageBar(self.iface, "Échec de création des tables d’engagements fiscaux.", "c")
-                return None
-        try:
-            return seq_read(GPKG_KEY, self.seq_dir, add_to_project=True,
-                            layername=ENGAGEMENTS, if_exists="return")
-        except RuntimeError as error:
-            messageBar(self.iface, str(error), "c")
-            return None
+        self.refresh_ui()
 
-    def refresh(self, *args):
-        items = {}
-        if self.engagement_layer:
-            for f in self.engagement_layer.getFeatures():
-                items.setdefault(f["NOM"], (f.id(), f["NOM"], f["TYPE"]))
-        populate_combo(self.cb_engagements, list(items.values()), self.cb_engagements.currentData())
-        self.on_selection_changed()
+    def load_or_create_engagement(self):
+        """Réutilise la couche engagement ou crée et charge la table manquante."""
+        self.engagement_layer = _find_existing_seq_layer(self.dbm.db_path, "table", layername=ENGAGEMENT_TABLE)
+        if self.engagement_layer is not None:
+            return
 
-    def on_selection_changed(self, *args):
-        has_engagement = self.cb_engagements.currentData() is not None
-        has_parcels = bool(self.parca_layer and self.parca_layer.selectedFeatureCount())
-        self.btn_edit.setEnabled(has_engagement)
-        self.btn_delete.setEnabled(has_engagement)
-        self.btn_link_parcels.setEnabled(has_engagement and has_parcels)
-        self.btn_unlink_parcels.setEnabled(has_engagement and has_parcels)
+        if not self.dbe.get_columns(ENGAGEMENT_TABLE):
+            if not self.dbm.ddl_execute(module_dir / "engagement.sql"):
+                messageBar(self.iface, "Impossible de créer les tables des engagements.", "c")
+                return
 
-    def show_engagement(self, *args):
-        fid = self.cb_engagements.currentData()
-        count, hectares, self.engaged_ids = self.parcel_summary(fid) if fid is not None else ("-", None, set())
-        self.lbl_parcel_count.setText(str(count))
-        self.lbl_area_value.setText("-" if fid is None else "Indisponible" if hectares is None else f"{hectares:.2f} ha")
-        if self.parca_layer:
-            self.parca_layer.removeSelection()
-            self.parca_layer.selectByIds(list(self.engaged_ids))
-            self.iface.mapCanvas().zoomToSelected(self.parca_layer)
-            self.iface.mapCanvas().refresh()
+        engagement_uri = f"{self.dbm.db_path.as_posix()}|layername={ENGAGEMENT_TABLE}"
+        self.engagement_layer = QgsVectorLayer(engagement_uri, ENGAGEMENT_TABLE, "ogr")
+        self.project.addMapLayer(self.engagement_layer)
 
-        self.on_selection_changed()
+    def refresh_ui(self):
+        has_parca_layer = self.parca_layer is not None
+        self.parca_hint.setVisible(not has_parca_layer)
+        for widget in (self.grp_engagement, self.btn_link_parca, self.btn_unlink_parca):
+            widget.setEnabled(has_parca_layer)
 
-    def parcel_summary(self, fid):
-        """Nombre de parcelles, surface (ha, None si incomplète) et fid QGIS des parcelles liées."""
-        rows = self.dbe.request(LINKS, "ENGAGEMENT_FID", fid, fetchone=False) or []
-        if not rows:
+        engagement_combo = self.cb_engagement
+        selected_engagement_fid = engagement_combo.currentData()
+        engagement_combo.clear()
+
+        if self.engagement_layer is not None:
+            for engagement_feature in self.engagement_layer.getFeatures():
+                engagement_combo.addItem(
+                    f'{engagement_feature["nom"]} ({engagement_feature["type"]})', engagement_feature.id(),
+                )
+
+        engagement_combo.setCurrentIndex(max(0, engagement_combo.findData(selected_engagement_fid)))
+        engagement_combo.setEnabled(engagement_combo.count() > 0)
+
+        self.refresh_parca_summary()
+
+    def refresh_parca_summary(self):
+        engagement_fid = self.cb_engagement.currentData()
+        if engagement_fid is None:
+            parca_count, parca_area_text = "-", "-"
+        else:
+            parca_count, parca_hectares, _ = self.parca_summary(engagement_fid)
+            parca_area_text = "Indisponible" if parca_hectares is None else f"{parca_hectares:.2f} ha"
+
+        self.lbl_parca_count.setText(str(parca_count))
+        self.lbl_parca_area.setText(parca_area_text)
+
+    def select_parca(self):
+        _, _, parca_fids = self.parca_summary(self.cb_engagement.currentData())
+        self.parca_layer.selectByIds(list(parca_fids))
+
+    def parca_summary(self, engagement_fid):
+        """Nombre, surface (ha, None si incomplète) et fid QGIS des parca liées."""
+        engagement_parca_rows = self.dbe.request(
+            ENGAGEMENT_PARCA_TABLE, "engagement_fiscal_fid", engagement_fid, fetchone=False,
+        ) or []
+        if not engagement_parca_rows:
             return 0, 0.0, set()
 
-        values = ", ".join(QgsExpression.quotedString(r["IDU"]) for r in rows)
-        request = QgsFeatureRequest().setFilterExpression(f'"{IDU_FIELD}" IN ({values})')
-        area_field = seq_field("cad_area")["name"]
+        parca_idu_values = ", ".join(
+            QgsExpression.quotedString(engagement_parca_row["parca_idu"])
+            for engagement_parca_row in engagement_parca_rows
+        )
+        parca_request = QgsFeatureRequest().setFilterExpression(f'"{PARCA_IDU_FIELD}" IN ({parca_idu_values})')
+        parca_area_field = seq_field("cad_area")["name"]
 
-        ids, areas = set(), []
-        for f in self.parca_layer.getFeatures(request):
-            ids.add(f.id())
-            areas.append(None if QgsVariantUtils.isNull(f[area_field]) else float(f[area_field]))
-        return len(ids), (None if None in areas else sum(areas)), ids
+        parca_fids, parca_areas = set(), []
+        for parca_feature in self.parca_layer.getFeatures(parca_request):
+            parca_fids.add(parca_feature.id())
+            parca_area = parca_feature[parca_area_field]
+            parca_areas.append(None if QgsVariantUtils.isNull(parca_area) else float(parca_area))
+        return len(parca_fids), (None if None in parca_areas else sum(parca_areas)), parca_fids
 
-    def _edit_form(self, feature, title, mode):
-        layer = self.engagement_layer
-        if not layer.startEditing():
+    def _edit_form(self, engagement_feature, mode):
+        engagement_layer = self.engagement_layer
+        owns_edit_session = not engagement_layer.isEditable()
+        if owns_edit_session and not engagement_layer.startEditing():
             messageBar(self.iface, "Impossible de modifier la table des engagements.", "c")
             return
-        form = QgsAttributeDialog(layer, feature, False, self)
-        form.setWindowTitle(title)
-        form.setMode(mode)
-        if not form.exec():
-            layer.rollBack()
-            return
-        if not layer.commitChanges():
-            messageBar(self.iface, "\n".join(layer.commitErrors()), "c")
-            layer.rollBack()
-            return
-        self.refresh()
+        engagement_layer.setEditorWidgetSetup(
+            engagement_layer.fields().indexOf("fid"), QgsEditorWidgetSetup("Hidden", {}),
+        )
+        engagement_form = QgsAttributeDialog(engagement_layer, engagement_feature, False, self)
+
+        engagement_form.setMode(mode)
+        accepted = engagement_form.exec()
+        engagement_form.deleteLater()
+        if owns_edit_session:
+            if not accepted:
+                engagement_layer.rollBack()
+            elif not engagement_layer.commitChanges():
+                messageBar(self.iface, "\n".join(engagement_layer.commitErrors()), "c")
+                engagement_layer.rollBack()
+
+        if accepted:
+            self.refresh_ui()
 
     def add_engagement(self):
-        self.engagement_layer = self._engagement_layer(create=True)
         if self.engagement_layer:
-            self._edit_form(QgsVectorLayerUtils.createFeature(self.engagement_layer),
-                            "Ajouter un engagement fiscal", QgsAttributeEditorContext.AddFeatureMode)
+            self._edit_form(
+                QgsVectorLayerUtils.createFeature(self.engagement_layer),
+                QgsAttributeEditorContext.AddFeatureMode
+            )
 
     def edit_engagement(self):
-        self._edit_form(self.engagement_layer.getFeature(self.cb_engagements.currentData()),
-                        "Modifier un engagement fiscal", QgsAttributeEditorContext.SingleEditMode)
+        self._edit_form(
+            self.engagement_layer.getFeature(self.cb_engagement.currentData()),
+            QgsAttributeEditorContext.SingleEditMode
+        )
 
     def delete_engagement(self):
-        fid, name = self.cb_engagements.currentData(), self.cb_engagements.currentText()
+        engagement_fid = self.cb_engagement.currentData()
+        engagement_name = self.cb_engagement.currentText()
         buttons = QMessageBox.StandardButton
         if QMessageBox.question(self, "Supprimer l’engagement",
-                                f"Supprimer {name} et ses associations aux parcelles ?",
+                                f"Supprimer l’engagement {engagement_name} et ses liens avec les parca ?",
                                 buttons.Yes | buttons.No, buttons.No) != buttons.Yes:
             return
+        if self.engagement_layer.isEditable():
+            engagement_layer = self.engagement_layer
+            engagement_layer.beginEditCommand("Supprimer un engagement")
+            if not engagement_layer.deleteFeature(engagement_fid):
+                engagement_layer.destroyEditCommand()
+                messageBar(self.iface, "Impossible de supprimer l’engagement.", "c")
+                return
+            engagement_layer.endEditCommand()
+            self.refresh_ui()
+            return
         try:
-            self.dbe.delete_cascade(ENGAGEMENTS, "fid", [fid])
+            self.dbe.delete(ENGAGEMENT_TABLE, ("fid",), (engagement_fid,))
         except sqlite3.Error as error:
             messageBar(self.iface, str(error), "c")
             return
 
-        if self.parca_layer and set(self.parca_layer.selectedFeatureIds()) == self.engaged_ids:
-            self.parca_layer.removeSelection()
         self.engagement_layer.reload()
-        self.refresh()
-        messageBar(self.iface, f"Engagement {name} supprimé.", "s")
+        self.refresh_ui()
+        messageBar(self.iface, f"L’engagement {engagement_name} a été supprimé.", "s")
 
-    def _selected_idus(self):
-        return [f[IDU_FIELD] for f in self.parca_layer.getSelectedFeatures()
-                if not QgsVariantUtils.isNull(f[IDU_FIELD])]
+    def _selected_parca_idus(self):
+        return [
+            parca_feature[PARCA_IDU_FIELD] for parca_feature in self.parca_layer.getSelectedFeatures()
+            if not QgsVariantUtils.isNull(parca_feature[PARCA_IDU_FIELD])
+        ]
 
-    def link_parcels(self):
-        fid, idus, added = self.cb_engagements.currentData(), self._selected_idus(), 0
-        for idu in idus:
+    def _report_parca_links(self, parca_link_summary):
+        self.refresh_parca_summary()
+        messageBar(self.iface, f"{self.cb_engagement.currentText()} — {parca_link_summary}.", "s")
+
+    def link_parca(self):
+        engagement_fid = self.cb_engagement.currentData()
+        parca_idus = self._selected_parca_idus()
+        linked_parca_count = 0
+        for parca_idu in parca_idus:
             try:
-                self.dbe.insert(LINKS, ("IDU", "ENGAGEMENT_FID"), (idu, fid))
-                added += 1
+                self.dbe.insert(
+                    ENGAGEMENT_PARCA_TABLE, ("engagement_fiscal_fid", "parca_idu"), (engagement_fid, parca_idu),
+                )
+                linked_parca_count += 1
             except sqlite3.IntegrityError:
                 pass  # couple déjà présent (UNIQUE)
-        self._report(f"ajoutées : {added}, déjà associées : {len(idus) - added}")
+        self._report_parca_links(
+            f"parca liées : {linked_parca_count}, déjà liées : {len(parca_idus) - linked_parca_count}",
+        )
 
-    def unlink_parcels(self):
-        fid = self.cb_engagements.currentData()
-        removed = sum(self.dbe.delete(LINKS, ("IDU", "ENGAGEMENT_FID"), (idu, fid))
-                      for idu in self._selected_idus())
-        self._report(f"parcelles dissociées : {removed}")
-
-    def _report(self, result):
-        self.show_engagement()
-        messageBar(self.iface, f"{self.cb_engagements.currentText()} — {result}.", "s")
+    def unlink_parca(self):
+        engagement_fid = self.cb_engagement.currentData()
+        unlinked_parca_count = sum(
+            self.dbe.delete(
+                ENGAGEMENT_PARCA_TABLE, ("engagement_fiscal_fid", "parca_idu"), (engagement_fid, parca_idu),
+            )
+            for parca_idu in self._selected_parca_idus()
+        )
+        self._report_parca_links(f"parca déliées : {unlinked_parca_count}")

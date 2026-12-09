@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <ui version="4.0">
- <class>EngagementFiscauxDialog</class>
- <widget class="QWidget" name="EngagementFiscauxDialog">
+ <class>EngagementDialog</class>
+ <widget class="QWidget" name="EngagementDialog">
   <property name="geometry">
    <rect>
     <x>0</x>
@@ -10,60 +10,66 @@
     <height>518</height>
    </rect>
   </property>
-  <layout class="QVBoxLayout" name="vbox_engagement_fiscaux">
+  <layout class="QVBoxLayout" name="vbox_engagement">
    <item>
-    <layout class="QHBoxLayout" name="hbox_topbar">
-     <item>
-      <widget class="QPushButton" name="btn_refresh">
-       <property name="toolTip">
-        <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Recharger la couche PARCA&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
-       </property>
-       <property name="text">
-        <string/>
-       </property>
-      </widget>
-     </item>
-     <item>
-      <widget class="QLabel" name="lbl_parca_status">
-       <property name="text">
-        <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;&lt;span style=&quot; color:#ff0000;&quot;&gt;Couche PARCA non chargée&lt;/span&gt;&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
-       </property>
-      </widget>
-     </item>
-     <item>
-      <spacer name="hspace_topbar">
-       <property name="orientation">
-        <enum>Qt::Horizontal</enum>
-       </property>
-       <property name="sizeHint" stdset="0">
-        <size>
-         <width>40</width>
-         <height>20</height>
-        </size>
-       </property>
-      </spacer>
-     </item>
-    </layout>
-   </item>
-   <item>
-    <widget class="QGroupBox" name="grp_selection">
-     <property name="title">
-      <string>Engagement(s)</string>
-     </property>
-     <layout class="QFormLayout" name="form_selection">
-      <item row="0" column="0">
-       <widget class="QLabel" name="lbl_engagements">
+    <widget class="QWidget" name="parca_hint">
+     <layout class="QHBoxLayout" name="hbox_parca_hint">
+      <property name="leftMargin">
+       <number>0</number>
+      </property>
+      <property name="topMargin">
+       <number>0</number>
+      </property>
+      <property name="rightMargin">
+       <number>0</number>
+      </property>
+      <property name="bottomMargin">
+       <number>0</number>
+      </property>
+      <item alignment="Qt::AlignTop">
+       <widget class="QLabel" name="lbl_parca_warning">
+        <property name="minimumSize">
+         <size>
+          <width>16</width>
+          <height>16</height>
+         </size>
+        </property>
+        <property name="maximumSize">
+         <size>
+          <width>16</width>
+          <height>16</height>
+         </size>
+        </property>
         <property name="text">
-         <string>Engagement :</string>
+         <string/>
         </property>
        </widget>
       </item>
-      <item row="0" column="1">
-       <layout class="QHBoxLayout" name="horizontalLayout">
+      <item>
+       <widget class="QLabel" name="lbl_parca_hint">
+        <property name="text">
+         <string>Charger la couche parca pour gérer les engagements.</string>
+        </property>
+        <property name="wordWrap">
+         <bool>true</bool>
+        </property>
+       </widget>
+      </item>
+     </layout>
+    </widget>
+   </item>
+   <item>
+    <widget class="QGroupBox" name="grp_engagement">
+     <property name="title">
+      <string>Gestion des engagements fiscaux</string>
+     </property>
+     <layout class="QVBoxLayout" name="vbox_engagement_selection">
+      <item>
+       <layout class="QHBoxLayout" name="hbox_engagement_actions" stretch="1,0,0,0,0">
         <item>
-         <widget class="QComboBox" name="cb_engagements">
+         <widget class="QComboBox" name="cb_engagement">
           <property name="enabled">
-           <bool>false</bool>
+           <bool>true</bool>
           </property>
           <property name="toolTip">
            <string>Liste des engagements</string>
@@ -73,86 +79,99 @@
           </property>
          </widget>
         </item>
+        <item>
+         <widget class="QPushButton" name="btn_add_engagement">
+          <property name="enabled">
+           <bool>true</bool>
+          </property>
+          <property name="toolTip">
+           <string>Ajouter un engagement</string>
+          </property>
+          <property name="text">
+           <string/>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QPushButton" name="btn_edit_engagement">
+          <property name="enabled">
+           <bool>true</bool>
+          </property>
+          <property name="toolTip">
+           <string>Modifier l’engagement</string>
+          </property>
+          <property name="text">
+           <string/>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QPushButton" name="btn_select_parca">
+          <property name="enabled">
+           <bool>true</bool>
+          </property>
+          <property name="toolTip">
+           <string>Sélectionner les parcelles de associées</string>
+          </property>
+          <property name="text">
+           <string/>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QPushButton" name="btn_delete_engagement">
+          <property name="enabled">
+           <bool>true</bool>
+          </property>
+          <property name="toolTip">
+           <string>Supprimer l’engagement</string>
+          </property>
+          <property name="text">
+           <string/>
+          </property>
+         </widget>
+        </item>
        </layout>
       </item>
-      <item row="1" column="1">
-       <layout class="QHBoxLayout" name="horizontalLayout_2">
-        <item>
-         <widget class="QPushButton" name="btn_add">
-          <property name="enabled">
-           <bool>false</bool>
-          </property>
-          <property name="toolTip">
-           <string>Ajout d'engagement</string>
-          </property>
+      <item>
+       <layout class="QFormLayout" name="form_parca_summary">
+        <item row="0" column="0">
+         <widget class="QLabel" name="lbl_parca">
           <property name="text">
-           <string/>
+           <string>Nombre de parcelles :</string>
           </property>
          </widget>
         </item>
-        <item>
-         <widget class="QPushButton" name="btn_edit">
-          <property name="enabled">
-           <bool>false</bool>
-          </property>
-          <property name="toolTip">
-           <string>Edition d'engagement</string>
-          </property>
+        <item row="1" column="0">
+         <widget class="QLabel" name="lbl_parca_area_caption">
           <property name="text">
-           <string/>
+           <string>Surface cadastrale :</string>
           </property>
          </widget>
         </item>
-        <item>
-         <widget class="QPushButton" name="btn_delete">
-          <property name="enabled">
-           <bool>false</bool>
-          </property>
+        <item row="0" column="1">
+         <widget class="QLabel" name="lbl_parca_count">
           <property name="toolTip">
-           <string>Suppression d'engagement</string>
+           <string>Nombre de parcelles liées à l’engagement</string>
           </property>
-          <property name="text">
-           <string/>
+         </widget>
+        </item>
+        <item row="1" column="1">
+         <widget class="QLabel" name="lbl_parca_area">
+          <property name="toolTip">
+           <string>Surface cadastrale des parcelles liées à l’engagement</string>
           </property>
          </widget>
         </item>
        </layout>
-      </item>
-      <item row="2" column="0">
-       <widget class="QLabel" name="lbl_parcels">
-        <property name="text">
-         <string>Parcelles engagées :</string>
-        </property>
-       </widget>
-      </item>
-      <item row="3" column="0">
-       <widget class="QLabel" name="lbl_area">
-        <property name="text">
-         <string>Surface CAD :</string>
-        </property>
-       </widget>
-      </item>
-      <item row="2" column="1">
-       <widget class="QLabel" name="lbl_parcel_count">
-        <property name="toolTip">
-         <string>Parcelles concernées</string>
-        </property>
-       </widget>
-      </item>
-      <item row="3" column="1">
-       <widget class="QLabel" name="lbl_area_value">
-        <property name="toolTip">
-         <string>Surface cadastrale concernée</string>
-        </property>
-       </widget>
       </item>
      </layout>
     </widget>
    </item>
    <item>
-    <widget class="QPushButton" name="btn_link_parcels">
+    <widget class="QPushButton" name="btn_link_parca">
      <property name="enabled">
-      <bool>false</bool>
+      <bool>true</bool>
      </property>
      <property name="text">
       <string>Associer les parcelles sélectionnées</string>
@@ -160,9 +179,9 @@
     </widget>
    </item>
    <item>
-    <widget class="QPushButton" name="btn_unlink_parcels">
+    <widget class="QPushButton" name="btn_unlink_parca">
      <property name="enabled">
-      <bool>false</bool>
+      <bool>true</bool>
      </property>
      <property name="text">
       <string>Dissocier les parcelles sélectionnées</string>

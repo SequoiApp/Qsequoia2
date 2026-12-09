@@ -1,7 +1,7 @@
 
 import sqlite3
 
-from qsequoia2.modules.database.database_manager import Qsequoia2DbManager
+from qsequoia2.modules.utils.database.database_manager import Qsequoia2DbManager
 
 class Qsequoia2DbEntities():
 

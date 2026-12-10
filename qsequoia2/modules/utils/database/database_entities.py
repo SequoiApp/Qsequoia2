@@ -39,7 +39,6 @@ class Qsequoia2DbEntities():
             return cur.fetchone()
         return cur.fetchall() or None
 
-
     def insert(self, table: str, columns: tuple, values: tuple) -> sqlite3.Row:
         placeholders = ", ".join("?" for _ in values)
         columns_sql = ", ".join(columns)
@@ -82,7 +81,6 @@ class Qsequoia2DbEntities():
 
         return self.dbm.cursor.rowcount
 
-
     def get_primary_key(self, table: str) -> str | None:
         self.dbm.cursor.execute(f'PRAGMA table_info("{table}")')
         columns = self.dbm.cursor.fetchall()
@@ -97,6 +95,15 @@ class Qsequoia2DbEntities():
             return primary_keys[0]
 
         return None
+
+    def get_tables(self) -> list[str]:
+        """Noms des tables, hors tables internes SQLite."""
+        self.dbm.cursor.execute(
+            "SELECT name FROM sqlite_master "
+            "WHERE type = 'table' AND name NOT GLOB 'sqlite_*' "
+            "ORDER BY name"
+        )
+        return [row["name"] for row in self.dbm.cursor.fetchall()]
 
     def get_columns(self, table: str) -> list[str]:
         self.dbm.cursor.execute(f'PRAGMA table_info("{table}")')

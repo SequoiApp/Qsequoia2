@@ -13,9 +13,7 @@ from qgis.PyQt.QtWidgets import QMessageBox, QWidget
 from qsequoia2.modules.utils.database.database_manager import Qsequoia2DbManager
 from qsequoia2.modules.utils.database.database_entities import Qsequoia2DbEntities
 from qsequoia2.modules.utils.Qmessage import messageBar
-from qsequoia2.modules.utils.seq_config import (
-    _find_existing_seq_layer, resolve_seq_layer, seq_field,
-)
+from qsequoia2.modules.utils.seq_config import resolve_seq_layer, seq_field
 from qsequoia2.modules.utils.variable import get_project_variable
 
 module_dir = Path(__file__).parent
@@ -64,37 +62,37 @@ class EngagementDialog(QWidget, form_class):
     def load_layers(self):
         seq_id = get_project_variable("QS2_seq_id")
         self.parca_layer = resolve_seq_layer("parca", self.project, seq_id=seq_id, spatial_only=True)
+        loaded = self.parca_layer is not None
 
-        has_parca_layer = self.parca_layer is not None
-        if has_parca_layer:
-            if self.dbm is None:
-                self.dbm = Qsequoia2DbManager(PARCA_KEY)
-            if self.dbe is None:
-                self.dbe = Qsequoia2DbEntities(self.dbm)
-            self.load_or_create_engagement()
-        else:
+        if not loaded:
             if self.dbm is not None:
                 self.dbm.close()
+
             self.dbm = None
             self.dbe = None
             self.engagement_layer = None
+            self.refresh_ui()
+            return
+
+        if self.dbm is None:
+            self.dbm = Qsequoia2DbManager(PARCA_KEY)
+            self.dbe = Qsequoia2DbEntities(self.dbm)
+
+        if self.engagement_layer is None:
+            self.create_engagement()
 
         self.refresh_ui()
 
-    def load_or_create_engagement(self):
-        """Réutilise la couche engagement ou crée et charge la table manquante."""
-        self.engagement_layer = _find_existing_seq_layer(self.dbm.db_path, "table", layername=ENGAGEMENT_TABLE)
-        if self.engagement_layer is not None:
+    def create_engagement(self):
+        """Crée les tables si nécessaire et prépare la couche interne."""
+        required_tables = {ENGAGEMENT_TABLE, ENGAGEMENT_PARCA_TABLE}
+        has_all_tables = required_tables.issubset(self.dbe.get_tables())
+        if not has_all_tables and not self.dbm.ddl_execute(module_dir / "engagement.sql"):
+            messageBar(self.iface, "Impossible de créer les tables des engagements.", "c")
             return
-
-        if not self.dbe.get_columns(ENGAGEMENT_TABLE):
-            if not self.dbm.ddl_execute(module_dir / "engagement.sql"):
-                messageBar(self.iface, "Impossible de créer les tables des engagements.", "c")
-                return
 
         engagement_uri = f"{self.dbm.db_path.as_posix()}|layername={ENGAGEMENT_TABLE}"
         self.engagement_layer = QgsVectorLayer(engagement_uri, ENGAGEMENT_TABLE, "ogr")
-        self.project.addMapLayer(self.engagement_layer)
 
     def refresh_ui(self):
         has_parca_layer = self.parca_layer is not None

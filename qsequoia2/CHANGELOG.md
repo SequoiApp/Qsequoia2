@@ -4,11 +4,15 @@ All notable changes to QSequoia2 will be documented in this file.
 
 ## [1.1.3] - Unreleased
 
+### Added
+- Config file for layout are now exported ! Anyone can created their own layout be setting layout folder from `settings`
+- New `Qsequoia2` module to deal with fiscal engagement like "IFI" or "MONICHON"
+
 ### Changed
-- Refactor `ua_checker` UI
+- Refactor `ua_checker` class and ui
 
 ### Fixed
-- Fix UA warning message showing at each layer removal
+- Fix bug that show edition warning of UA each time a layer was delete
 
 ## [1.1.2]
 

@@ -10,6 +10,7 @@ All notable changes to QSequoia2 will be documented in this file.
 
 ### Changed
 - Refactor `ua_checker` class and ui
+- Better icon order on UI
 
 ### Fixed
 - Fix bug that show edition warning of UA each time a layer was delete

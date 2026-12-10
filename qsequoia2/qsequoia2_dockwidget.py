@@ -4,7 +4,7 @@ from typing import Optional
 
 from qgis.PyQt import QtWidgets, uic
 from qgis.PyQt.QtCore import pyqtSignal, Qt
-from qgis.PyQt.QtGui import QIcon
+from qgis.PyQt.QtGui import QIcon, QTransform
 from qgis.PyQt.QtWidgets import QCompleter, QFileDialog, QApplication
 
 from qsequoia2.modules.ua_checker.ua_checker import UaCheckerWidget
@@ -189,13 +189,17 @@ class Qsequoia2DockWidget(QtWidgets.QDockWidget, FORM_CLASS):
 
     def _init_tabs(self):
 
-        def add_tab(widget, icon_name, tooltip):
+        def add_tab(widget, icon_name, tooltip, rotate=0):
             icon = QgsApplication.getThemeIcon(f"/{icon_name}")
+            if rotate:
+                pixmap = icon.pixmap(self.tabWidget.iconSize())
+                icon = QIcon(pixmap.transformed(QTransform().rotate(rotate), Qt.SmoothTransformation))
             self.tabWidget.addTab(widget, icon, "")
             self.tabWidget.setTabToolTip(self.tabWidget.count() - 1, tooltip)
+
             return widget
 
-        forest_tab = add_tab(ForestDataWidget(iface=self.iface, parent=self), "mActionSum.svg", "Métadonnées")
+        forest_tab = add_tab(ForestDataWidget(iface=self.iface, parent=self), "mActionSum.svg", "Métadonnées", rotate=90)
         add_data_tab = add_tab(AddDataTabWidget(iface=self.iface, parent=self), "mActionAddLayer.svg", "Ajout de données")
         self.layout_tab = add_tab(LayoutDesignerWidget(iface=self.iface, parent=self), "mActionNewLayout.svg", "Conception de mise en page")
         ua_check_tab = add_tab(UaCheckerWidget(self.iface,parent=self), "mActionZoomToSelected.svg", "Vérification des données")

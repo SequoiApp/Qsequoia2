@@ -34,3 +34,45 @@ def classFactory(iface):  # pylint: disable=invalid-name
     #
     from .qsequoia2 import Qsequoia2
     return Qsequoia2(iface)
+
+"""
+QSequoia2 : API Python
+======================
+
+Fonctions utilisables depuis la console Python ou l'éditeur de scripts de QGIS.
+
+    import qsequoia2 as qs2
+
+    seq_dir = qs2.get_project_variable("QS2_seq_dir")
+    ua = qs2.seq_read("ua", seq_dir, add_to_project=True)
+    print(qs2.get_pf_list(ua))
+
+"""
+
+# Configuration Sequoia
+from .modules.utils.seq_config import sync_seq_configs, seq_layer, seq_field
+
+# Lecture des couches
+from .modules.utils.seq_config import seq_read, resolve_seq_layer
+from .modules.utils.tms import tms_read
+from .modules.utils.wmts import wmts_read
+from .modules.utils.layer_tree import get_group
+
+# Projet Sequoia
+from .modules.utils.seq_config import find_seq_id, find_all_seq_dir
+from .modules.utils.variable import (
+    get_project_variable, set_project_variable,
+    get_global_variable, set_global_variable,
+)
+
+# Unités d'analyse (UA)
+from .modules.ua_checker.ua_checker_utils import (
+    ua_check_ug, get_pf_list, get_sspf_list, sspf_surface_calculation, build_mngnt_code,
+)
+from .modules.tools.ua_cleaner import run_clean_ua
+
+# Outils
+from .modules.layout_designer.processing import buffer, multipart_to_singleparts
+
+
+

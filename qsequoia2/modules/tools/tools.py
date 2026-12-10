@@ -7,6 +7,7 @@ from PyQt5.QtWidgets import QApplication, QTreeWidgetItem, QWidget
 from qsequoia2.modules.tools.plt_merger import PltMerger
 from qsequoia2.modules.tools.grid_generator import GridGenerator
 from qsequoia2.modules.tools.ua_cleaner import run_clean_ua
+from qsequoia2.modules.tools.mbtiles.pdf_to_mbtiles import ConvertToMBtiles
 from qsequoia2.modules.utils.Qmessage import messageBar
 from qsequoia2.modules.utils.variable import (
     get_global_variable,
@@ -35,6 +36,7 @@ class ToolsDialog(QWidget, FORM_CLASS):
             "Nettoyer UA": self._run_clean_ua,
             "Fusionner les rasters PLT": self._open_plt_merge,
             "Générer une grille de placettes": self._open_grid_generator,
+            "Créer un mbtiles": self._open_mbtiles_generator,
         }
 
         for label, callback in tools.items():
@@ -110,3 +112,11 @@ class ToolsDialog(QWidget, FORM_CLASS):
             parent=self,
             student_factor=2.0,
         ).exec_()
+
+    def _open_mbtiles_generator(self):
+        ConvertToMBtiles(
+            iface=self.iface,
+            parent=self
+        ).exec()
+
+

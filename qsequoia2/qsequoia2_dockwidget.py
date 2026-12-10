@@ -193,12 +193,12 @@ class Qsequoia2DockWidget(QtWidgets.QDockWidget, FORM_CLASS):
             icon = QgsApplication.getThemeIcon(f"/{icon_name}")
             self.tabWidget.addTab(widget, icon, "")
             self.tabWidget.setTabToolTip(self.tabWidget.count() - 1, tooltip)
-            return widget 
+            return widget
 
-        forest_tab = add_tab(ForestDataWidget(iface=self.iface, parent=self), "mActionCalculateField.svg", "Métadonnées")
-        ua_check_tab = add_tab(UaCheckerWidget(self.iface,parent=self), "mActionZoomToSelected.svg", "Vérification des données")
+        forest_tab = add_tab(ForestDataWidget(iface=self.iface, parent=self), "mActionSum.svg", "Métadonnées")
         add_data_tab = add_tab(AddDataTabWidget(iface=self.iface, parent=self), "mActionAddLayer.svg", "Ajout de données")
         self.layout_tab = add_tab(LayoutDesignerWidget(iface=self.iface, parent=self), "mActionNewLayout.svg", "Conception de mise en page")
+        ua_check_tab = add_tab(UaCheckerWidget(self.iface,parent=self), "mActionZoomToSelected.svg", "Vérification des données")
         tools_tab = add_tab(ToolsDialog(iface=self.iface, parent=self), "processingAlgorithm.svg",  "Outils")
 
         self.projectChanged.connect(add_data_tab.on_project_changed)

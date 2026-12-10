@@ -13,11 +13,11 @@ from qsequoia2.modules.utils.variable import get_project_variable
 FORM_CLASS, _ = uic.loadUiType(str(Path(__file__).parent / "pdf_to_mbtiles.ui"))
 
 
-def pdf_to_mbtiles(pdf : Path, output : Path, src_crs="EPSG:2154", min_zoom=12, max_zoom=19,add_to_project=False) -> Path:
+def pdf_to_mbtiles(pdf : Path, output : Path, datum="EPSG:2154", min_zoom=12, max_zoom=19,add_to_project=False) -> Path:
     """Convertit un PDF géoréférencé en MBTiles (EPSG:3857)."""
     with gdal.ExceptionMgr(), tempfile.TemporaryDirectory() as tmp:
         warped = str(Path(tmp) / "warped.tif")
-        gdal.Warp(warped, str(pdf), srcSRS=src_crs, dstSRS="EPSG:3857", resampleAlg="lanczos")
+        gdal.Warp(warped, str(pdf), srcSRS=datum, dstSRS="EPSG:3857", resampleAlg="lanczos")
         gdal.Translate(str(output), warped, format="MBTILES", creationOptions=[
             "TILE_FORMAT=PNG", f"MINZOOM={min_zoom}", f"MAXZOOM={max_zoom}", "QUALITY=100"])
         ds = gdal.Open(str(output), gdal.GA_Update)

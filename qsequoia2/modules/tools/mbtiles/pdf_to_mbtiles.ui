@@ -33,7 +33,7 @@
      <item>
       <widget class="QPushButton" name="btn_input_path">
        <property name="toolTip">
-        <string>Open a style folder</string>
+        <string/>
        </property>
        <property name="text">
         <string>...</string>

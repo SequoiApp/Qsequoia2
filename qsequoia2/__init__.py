@@ -50,29 +50,61 @@ Fonctions utilisables depuis la console Python ou l'éditeur de scripts de QGIS.
 """
 
 # Configuration Sequoia
-from .modules.utils.seq_config import sync_seq_configs, seq_layer, seq_field
+from .modules.utils.plugin_vars import PLUGIN_DIR, CACHE_DIR
+from .modules.utils.seq_config import (
+    sync_seq_configs, get_seq_config, seq_key, seq_layer, seq_field, get_styles,
+)
+from .modules.utils.alias import get_alias
 
-# Lecture des couches
+# Couches Sequoia
 from .modules.utils.seq_config import seq_read, resolve_seq_layer
-from .modules.utils.tms import tms_read
-from .modules.utils.wmts import wmts_read
 from .modules.utils.layer_tree import get_group
+
+# Fonds de plan
+from .modules.utils.tms import tms_layer, tms_read
+from .modules.utils.wmts import wmts_layer, wmts_read
 
 # Projet Sequoia
 from .modules.utils.seq_config import find_seq_id, find_all_seq_dir
+from .modules.utils.qgz_project import (
+    find_seq_project, new_seq_project, open_seq_project, load_project, confirm_project_close,
+)
+
+# Variables QS2
 from .modules.utils.variable import (
     get_project_variable, set_project_variable,
     get_global_variable, set_global_variable,
+    get_qs2_project_variables,
 )
+from .modules.utils.qgz_project import restore_qs2_project_variables
 
 # Unités d'analyse (UA)
 from .modules.ua_checker.ua_checker_utils import (
-    ua_check_ug, get_pf_list, get_sspf_list, sspf_surface_calculation, build_mngnt_code,
+    ua_check_ug, get_pf_list, get_sspf_list, sspf_surface_calculation,
+    build_mngnt_code, seq_desc_fields, select_feats_by_expression,
 )
-from .modules.tools.ua_cleaner import run_clean_ua
+from .modules.tools.ua_cleaner import run_clean_ua, clean_ua, backup_ua, write_cleaned_layer
 
-# Outils
+# Données forestières
+from .modules.forest_data.forest_metadata_builder import ForestMetadataBuilder
+from .modules.forest_data.update_forest_name import update_forest_name
+
+# Mises en page et projets thématiques
+from .modules.layout_designer.project_config_loader import ProjectConfigLoader
+from .modules.layout_designer.project_builder import ProjectBuilder
+from .modules.layout_designer.layout_builder import LayoutBuilder
+from .modules.layout_designer.layout_designer import DEFAULT_LAYOUT_CONFIG_DIR
+
+# Traitements
 from .modules.layout_designer.processing import buffer, multipart_to_singleparts
+from .modules.tools.plt_merger import PltMerger
+from .modules.tools.grid_generator import GridGenerator
+
+# Interface et messages
+from .modules.utils.Qmessage import messageBar, messageBox, messageLog
+from .modules.utils.configure_snapping import configure_snapping
+from .modules.utils.disabled_v_external_grass import disabled_v_external_grass
+from .modules.utils.reloader import reloadQS2
 
 
 

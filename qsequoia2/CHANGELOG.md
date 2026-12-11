@@ -5,8 +5,9 @@ All notable changes to QSequoia2 will be documented in this file.
 ## [1.1.3] - Unreleased
 
 ### Added
-- Config file for layout are now exported ! Anyone can created their own layout be setting layout folder from `settings`
+- Config file for layout are now exported ! Anyone can created their own layout by setting layout folder from `settings`
 - New `Qsequoia2` module to deal with fiscal engagement like "IFI" or "MONICHON"
+- Added a public API exposing `QSequoia2` utilities directly through `import qsequoia2`
 
 ### Changed
 - Refactor `ua_checker` class and ui
